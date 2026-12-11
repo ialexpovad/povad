@@ -1,0 +1,44 @@
+name: Windows BLE startup QA
+
+on:
+  push:
+    branches: [qa/windows-ble-startup]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v6
+      - run: cmake -S packages/povad_core -B build/native -DCMAKE_BUILD_TYPE=Debug
+      - run: cmake --build build/native --config Debug --parallel
+      - run: ctest --test-dir build/native --build-config Debug --output-on-failure
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.1
+          cache: true
+      - run: flutter pub get
+      - run: flutter build windows --release --build-number 13
+      - name: Package Windows x64 QA bundle
+        shell: pwsh
+        run: |
+          $bundle = 'build/windows/x64/runner/Release'
+          foreach ($file in 'povad.exe', 'povad_core.dll') {
+            if (!(Test-Path -LiteralPath "$bundle/$file" -PathType Leaf)) {
+              throw "Windows bundle is missing $file"
+            }
+          }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $name = 'Povad-v0.2.3-windows-x64-ble-startup-qa.zip'
+          Compress-Archive -Path "$bundle/*" -DestinationPath "dist/$name"
+          $hash = (Get-FileHash -Algorithm SHA256 "dist/$name").Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Povad-Windows-x64-BLE-startup-QA
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
