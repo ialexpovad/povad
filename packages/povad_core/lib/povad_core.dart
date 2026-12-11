@@ -87,6 +87,7 @@ final class BridgeSnapshot {
     this.bleReceived = 0,
     this.bleAccepted = 0,
     this.rejectedUnpaired = 0,
+    this.bleAdvertisingLimited = false,
   });
 
   final BridgeState state;
@@ -101,6 +102,7 @@ final class BridgeSnapshot {
   final int rejectedBusy;
   final int rejectedIp;
   final int bleReceived, bleAccepted, rejectedUnpaired;
+  final bool bleAdvertisingLimited;
 
   bool get finished =>
       state == BridgeState.stopped ||
@@ -203,6 +205,7 @@ final class NativeBridge {
         bleReceived: value.ble_received,
         bleAccepted: value.ble_accepted,
         rejectedUnpaired: value.rejected_unpaired,
+        bleAdvertisingLimited: value.ble_advertising_limited != 0,
       );
     } finally {
       calloc.free(pointer);

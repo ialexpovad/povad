@@ -3,12 +3,14 @@ import 'package:test/test.dart';
 
 void main() {
   test('bundled native ABI matches the Dart package', () {
-    expect(nativeAbiVersion(), 3);
+    expect(nativeAbiVersion(), 4);
   });
 
   test('typed Dart binding rejects invalid config and closes safely', () async {
     final bridge = NativeBridge();
-    expect(bridge.snapshot().state, BridgeState.stopped);
+    final snapshot = bridge.snapshot();
+    expect(snapshot.state, BridgeState.stopped);
+    expect(snapshot.bleAdvertisingLimited, isFalse);
     expect(
       () => bridge.start(const BridgeConfig(serialPort: '')),
       throwsA(isA<NativeBridgeError>()),

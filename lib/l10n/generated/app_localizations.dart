@@ -1568,6 +1568,12 @@ abstract class AppLocalizations {
   /// **'Computer’s Bluetooth name'**
   String get bleWindowsComputerName;
 
+  /// No description provided for @bleAdvertisingLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows is advertising with limited data. If a scan filtered by service UUID misses the bridge, scan without the filter and look for the computer’s Bluetooth name.'**
+  String get bleAdvertisingLimited;
+
   /// No description provided for @bleWindowsNameNote.
   ///
   /// In en, this message translates to:

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
+import '../design/povad_components.dart';
 import '../design/povad_theme.dart';
 import '../design/preview_notice.dart';
 import '../domain/bridge_view_state.dart';
@@ -21,6 +22,7 @@ class OverviewPage extends StatelessWidget {
     this.tcpReceived = 0,
     this.bleMode = false,
     this.blePaired = true,
+    this.bleAdvertisingLimited = false,
     this.serialReceived = 0,
     this.animateConnection = true,
     this.detail,
@@ -42,6 +44,7 @@ class OverviewPage extends StatelessWidget {
 
   /// A BLE bridge that requires pairing (the words say "paired").
   final bool blePaired;
+  final bool bleAdvertisingLimited;
   final bool animateConnection;
 
   /// The worker's own explanation for an error or ended session.
@@ -109,6 +112,17 @@ class OverviewPage extends StatelessWidget {
                   children: [
                     if (notice != null) ...[
                       Center(child: notice!),
+                      SizedBox(height: compact ? 12 : 20),
+                    ],
+                    if (bleAdvertisingLimited) ...[
+                      Semantics(
+                        liveRegion: true,
+                        child: Callout(
+                          icon: shad.LucideIcons.circleAlert,
+                          tone: CalloutTone.warning,
+                          text: l.bleAdvertisingLimited,
+                        ),
+                      ),
                       SizedBox(height: compact ? 12 : 20),
                     ],
                     if (previewMode) ...[

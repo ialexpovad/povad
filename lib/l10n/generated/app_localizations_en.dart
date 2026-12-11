@@ -830,6 +830,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bleWindowsComputerName => 'Computer’s Bluetooth name';
 
   @override
+  String get bleAdvertisingLimited =>
+      'Windows is advertising with limited data. If a scan filtered by service UUID misses the bridge, scan without the filter and look for the computer’s Bluetooth name.';
+
+  @override
   String get bleWindowsNameNote =>
       'Windows advertises under this computer’s Bluetooth name. Povad cannot change it. If your client supports it, search for the service UUID instead.';
 

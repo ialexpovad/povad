@@ -7,7 +7,7 @@ BleServer::~BleServer() = default;
 void BleServer::listen(const pv_config&) {
   throw TransportError(PV_UNSUPPORTED_PLATFORM, "BLE test peer unavailable");
 }
-int BleServer::accept() { return 0; }
+BleAcceptResult BleServer::accept() { return {0}; }
 bool BleServer::connected() const { return false; }
 bool BleServer::write_pending() const { return false; }
 bool BleServer::close_client() { return true; }

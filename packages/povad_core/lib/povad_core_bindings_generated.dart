@@ -129,7 +129,7 @@ enum pv_state {
 }
 
 /// All fields are fixed width. Strings are UTF-8 and must be NUL terminated.
-/// This v3 contract defines local serial selections and TCP or BLE peers.
+/// This contract defines local serial selections and TCP or BLE peers.
 /// Android selections use the usb:<device-name>:<port-index> form.
 final class pv_config extends ffi.Struct {
   @ffi.Uint32()
@@ -265,8 +265,12 @@ final class pv_snapshot extends ffi.Struct {
 
   @ffi.Uint32()
   external int rejected_unpaired;
+
+  /// 1 while BLE advertising is active with incomplete discovery data.
+  @ffi.Uint32()
+  external int ble_advertising_limited;
 }
 
 final class pv_handle extends ffi.Opaque {}
 
-const int PV_ABI_VERSION = 3;
+const int PV_ABI_VERSION = 4;

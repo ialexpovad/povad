@@ -16,7 +16,6 @@ Future<void> main() async {
     if ((await host.listPorts()).isNotEmpty) {
       throw StateError('Disconnect USB serial devices for this preflight');
     }
-    if (nativeAbiVersion() != 1) throw StateError('C ABI mismatch');
 
     final bridge = NativeBridge();
     try {

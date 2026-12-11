@@ -17,7 +17,7 @@
 extern "C" {
 #endif
 
-#define PV_ABI_VERSION 3u
+#define PV_ABI_VERSION 4u
 
 enum pv_peer_kind { PV_PEER_TCP = 0, PV_PEER_BLE = 1 };
 
@@ -44,7 +44,7 @@ enum pv_state {
 };
 
 // All fields are fixed width. Strings are UTF-8 and must be NUL terminated.
-// This v3 contract defines local serial selections and TCP or BLE peers.
+// This contract defines local serial selections and TCP or BLE peers.
 // Android selections use the usb:<device-name>:<port-index> form.
 typedef struct pv_config {
   uint32_t size;
@@ -97,6 +97,8 @@ typedef struct pv_snapshot {
   uint64_t ble_received;
   uint64_t ble_accepted;
   uint32_t rejected_unpaired;
+  // 1 while BLE advertising is active with incomplete discovery data.
+  uint32_t ble_advertising_limited;
 } pv_snapshot;
 
 typedef struct pv_handle pv_handle;

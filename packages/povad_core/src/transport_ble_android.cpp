@@ -95,12 +95,12 @@ void BleServer::listen(const pv_config& config) {
     throw TransportError(PV_NATIVE_FAILURE, "Cannot retain Android BLE session");
 }
 
-int BleServer::accept() {
+BleAcceptResult BleServer::accept() {
   Env worker;
   JNIEnv* env = worker.get();
   const int result = env->CallIntMethod(impl_->session, impl_->poll);
   if (failed(env)) throw TransportError(PV_NATIVE_FAILURE, "Android BLE session failed");
-  return result;
+  return {result};
 }
 
 bool BleServer::connected() const {

@@ -838,6 +838,10 @@ class AppLocalizationsBe extends AppLocalizations {
   String get bleWindowsComputerName => 'Bluetooth-імя камп’ютара';
 
   @override
+  String get bleAdvertisingLimited =>
+      'Windows публікуе няпоўныя даныя BLE. Калі пошук па UUID сэрвісу не знаходзіць мост, адключыце фільтр і шукайце Bluetooth-імя камп’ютара.';
+
+  @override
   String get bleWindowsNameNote =>
       'Windows аб’яўляе сэрвіс пад Bluetooth-імем гэтага камп’ютара. Povad не можа яго змяніць. Калі кліент падтрымлівае такую магчымасць, шукайце UUID сэрвісу.';
 

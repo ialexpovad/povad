@@ -73,6 +73,12 @@ class TcpServer final {
   std::unique_ptr<Impl> impl_;
 };
 
+struct BleAcceptResult {
+  // 0: no event, 1: client admitted, 2: busy rejection, 3: unpaired rejection.
+  int event;
+  bool advertising_limited = false;
+};
+
 // A platform GATT peripheral. Its methods are called by the bridge worker;
 // platform callbacks only deliver bounded events to this worker-owned object.
 class BleServer final {
@@ -82,9 +88,7 @@ class BleServer final {
   BleServer(const BleServer&) = delete;
   BleServer& operator=(const BleServer&) = delete;
   void listen(const pv_config& config);
-  // 0: no event, 1: paired client subscribed, 2: additional client rejected,
-  // 3: unpaired client rejected.
-  int accept();
+  BleAcceptResult accept();
   bool connected() const;
   bool write_pending() const;
   bool close_client();
@@ -96,7 +100,7 @@ class BleServer final {
 
  private:
   struct Impl;
-  std::unique_ptr<Impl> impl_;
+  std::shared_ptr<Impl> impl_;
 };
 
 } // namespace povad

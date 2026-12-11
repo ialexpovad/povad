@@ -280,6 +280,7 @@
   "bleNameLabel": "Імя ў аб’яве",
   "bleWindowsNameLabel": "Імя Bluetooth",
   "bleWindowsComputerName": "Bluetooth-імя камп’ютара",
+  "bleAdvertisingLimited": "Windows публікуе няпоўныя даныя BLE. Калі пошук па UUID сэрвісу не знаходзіць мост, адключыце фільтр і шукайце Bluetooth-імя камп’ютара.",
   "bleWindowsNameNote": "Windows аб’яўляе сэрвіс пад Bluetooth-імем гэтага камп’ютара. Povad не можа яго змяніць. Калі кліент падтрымлівае такую магчымасць, шукайце UUID сэрвісу.",
   "bleNameInvalid": "Увядзіце імя да 29 байтаў UTF-8.",
   "bleServiceUuidLabel": "UUID сэрвісу",

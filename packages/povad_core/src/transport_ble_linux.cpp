@@ -491,7 +491,7 @@ void BleServer::listen(const pv_config& config) {
   }
 }
 
-int BleServer::accept() {
+BleAcceptResult BleServer::accept() {
   std::lock_guard<std::mutex> lock(impl_->mutex);
   auto& s = *impl_;
   if (!s.incoming.empty() && now_ms() - s.received_at.front() > s.max_age_ms)
@@ -499,7 +499,7 @@ int BleServer::accept() {
   if (!s.fault.empty()) throw TransportError(PV_NATIVE_FAILURE, s.fault.c_str());
   const int event = s.event;
   s.event = 0;
-  return event;
+  return {event};
 }
 
 bool BleServer::connected() const {

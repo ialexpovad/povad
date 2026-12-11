@@ -25,6 +25,7 @@ class DetailsPage extends StatefulWidget {
     this.stopBits,
     this.bleMode = false,
     this.blePaired = true,
+    this.bleAdvertisingLimited = false,
     this.endpoint,
     this.serialReceived = 0,
     this.tcpReceived = 0,
@@ -40,6 +41,7 @@ class DetailsPage extends StatefulWidget {
   final int? stopBits;
   final bool bleMode;
   final bool blePaired;
+  final bool bleAdvertisingLimited;
   final int serialReceived, tcpReceived;
   final DateTime? sessionStartedAt;
   final VoidCallback? onStartAgain, onEditSetup;
@@ -174,6 +176,17 @@ class _DetailsPageState extends State<DetailsPage> {
                     ? CalloutTone.error
                     : CalloutTone.info,
                 text: widget.detail!,
+              ),
+            ],
+            if (widget.bleAdvertisingLimited) ...[
+              const SizedBox(height: 14),
+              Semantics(
+                liveRegion: true,
+                child: Callout(
+                  icon: shad.LucideIcons.circleAlert,
+                  tone: CalloutTone.warning,
+                  text: l.bleAdvertisingLimited,
+                ),
               ),
             ],
             if (widget.hint != null) ...[

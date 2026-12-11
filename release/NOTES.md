@@ -1,22 +1,14 @@
-# Povad 0.2.1
+# Povad 0.2.2
 
-Povad 0.2.1 adds support for the built-in expansion port on compatible rugged
-Android handhelds, alongside USB–Serial adapters and the existing Serial ↔
-TCP and Serial ↔ Bluetooth LE bridges.
+Povad 0.2.2 improves Windows Bluetooth LE advertising and diagnostics.
 
 ## Highlights
 
-- BLE GATT write and notify characteristics use configurable UUIDs and forward
-  bytes unchanged. The bridge serves one BLE client at a time.
-- Serial settings support one or two stop bits. For BDKG-11M, use `115200 8N2`.
-- Interface scale now resizes the complete application, including controls and
-  overlays, from 75% to 125%. The setting persists across launches.
-- Windows BLE startup waits for the system to confirm complete advertising and
-  reports advertising failures. The Windows native build works from project
-  paths containing spaces.
-- Compatible Android handhelds can expose their built-in expansion UART as a
-  serial port. This device-service interface supports 8N1 without flow control;
-  USB–Serial adapters continue to support their normal serial settings.
+- The Windows BLE bridge starts and stays active when Windows advertises with
+  limited data. Overview and Diagnostics warn when scanning by service UUID
+  may miss the bridge.
+- Windows BLE startup and advertising failures include the available WinRT
+  advertisement status, Bluetooth error, or HRESULT in Diagnostics.
 
 ## BLE compatibility
 
@@ -28,7 +20,8 @@ TCP and Serial ↔ Bluetooth LE bridges.
 - Windows BLE requires an adapter and driver that report support for the BLE
   peripheral role. Building and native tests pass, but operation with a
   compatible Windows adapter has not been verified. Windows advertises under
-  the computer's Bluetooth name; clients can search for the service UUID.
+  the computer's Bluetooth name. If a service UUID scan misses a bridge with
+  limited advertising, scan without the filter and look for that name.
 - Linux BLE builds and passes native tests, but has not been verified with a
   Bluetooth adapter and serial device.
 

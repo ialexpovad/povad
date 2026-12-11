@@ -10,7 +10,9 @@
 #include <stdexcept>
 #include <thread>
 
-#ifndef _WIN32
+#ifdef _WIN32
+#include "transport_ble_windows_advertising.hpp"
+#else
 #include <cerrno>
 #include <fcntl.h>
 #include <poll.h>
@@ -50,8 +52,9 @@ pv_config config() {
 
 void test_abi_and_validation() {
   require(sizeof(pv_config) == 1072 && sizeof(pv_error) == 200 &&
-          sizeof(pv_snapshot) == 280, "Fixed ABI layout");
-  require(pv_abi_version() == 3 && pv_config_size() == 1072 &&
+          sizeof(pv_snapshot) == 280 &&
+          offsetof(pv_snapshot, ble_advertising_limited) == 276, "Fixed ABI layout");
+  require(pv_abi_version() == 4 && pv_config_size() == 1072 &&
           pv_error_size() == 200 && pv_snapshot_size() == 280,
           "ABI version and sizes");
   auto value = config();
@@ -126,6 +129,35 @@ void test_abi_and_validation() {
   error.size = 0;
   require(pv_config_validate(&value, &error) == PV_ABI_MISMATCH, "Error ABI mismatch");
 }
+
+#ifdef _WIN32
+void test_windows_ble_advertising() {
+  using povad::WinrtAdvertising;
+  using Status = povad::WinrtAdvertisementStatus;
+  using Error = povad::WinrtBluetoothError;
+  const WinrtAdvertising created;
+  const WinrtAdvertising stopped{Status::Stopped, Error::Success};
+  const WinrtAdvertising started{Status::Started, Error::Success};
+  const WinrtAdvertising limited{Status::StartedWithoutAllAdvertisementData, Error::Success};
+  const WinrtAdvertising aborted{Status::Aborted, Error::RadioNotAvailable};
+  const WinrtAdvertising blocked{Status::Stopped, Error::DisabledByPolicy};
+  const WinrtAdvertising status_only{Status::Aborted, std::nullopt};
+  require(!created.active() && !created.failed() && !stopped.failed(),
+      "Created and Stopped can precede startup confirmation");
+  require(started.active() && !started.limited() && !started.failed(),
+      "Complete advertising starts the bridge and clears the discovery warning");
+  require(limited.active() && limited.limited() && !limited.failed() && !limited.failed(true),
+      "Limited advertising keeps the bridge active during startup and after degradation");
+  require(stopped.failed(true) && aborted.failed(true) && aborted.failed() && blocked.failed(),
+      "A real advertising loss stops a running bridge and explicit failures end startup");
+  require(aborted.diagnostic("BLE advertising failed to start") ==
+      "BLE advertising failed to start (AdvertisementStatus=3, BluetoothError=1)",
+      "Startup diagnostics retain both WinRT codes");
+  require(status_only.diagnostic("BLE advertising failed to start") ==
+      "BLE advertising failed to start (AdvertisementStatus=3, BluetoothError=unavailable)",
+      "A property-only failure has no BluetoothError");
+}
+#endif
 
 void test_byte_queue() {
   povad::ByteQueue queue(8);
@@ -556,7 +588,9 @@ int main() {
   try {
     test_abi_and_validation();
     test_byte_queue();
-#ifndef _WIN32
+#ifdef _WIN32
+    test_windows_ble_advertising();
+#else
     test_transparent_bridge();
     test_independent_concurrent_bridges();
     test_three_clients_without_restart();

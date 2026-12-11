@@ -360,12 +360,12 @@ void BleServer::listen(const pv_config& config) {
   }
 }
 
-int BleServer::accept() {
+BleAcceptResult BleServer::accept() {
   @autoreleasepool {
     NSString* error = nil;
     const int result = [impl_->session pollWithError:&error];
     if (error != nil) throw TransportError(PV_NATIVE_FAILURE, error.UTF8String);
-    return result;
+    return {result};
   }
 }
 

@@ -17,10 +17,38 @@ import 'package:povad/features/bridge_setup_page.dart';
 import 'package:povad/l10n/generated/app_localizations.dart';
 import 'package:povad/l10n/shadcn_localizations_be.dart';
 import 'package:povad/main.dart';
+import 'package:povad_core/povad_core.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 import 'package:qr_flutter/qr_flutter.dart';
 
 void main() {
+  testWidgets('limited Windows BLE discovery warns without ending the bridge', (
+    tester,
+  ) async {
+    final session = _BleAdvertisingSession();
+    await tester.pumpWidget(
+      PovadApp(session: session, preferences: MemoryUiPreferences()),
+    );
+    await tester.pumpAndSettle();
+    final warning = find.textContaining(
+      'Windows is advertising with limited data',
+    );
+    expect(warning, findsNothing);
+
+    session.setLimited(true);
+    await tester.pumpAndSettle();
+    expect(warning, findsOneWidget);
+    expect(find.text('Stop bridge'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('nav-2')));
+    await tester.pumpAndSettle();
+    expect(warning, findsOneWidget);
+
+    session.setLimited(false);
+    await tester.pumpAndSettle();
+    expect(warning, findsNothing);
+  });
+
   testWidgets(
     'live mode configures a bridge and reports a native port failure',
     (tester) async {
@@ -993,6 +1021,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Language'), findsOneWidget);
   });
+}
+
+class _BleAdvertisingSession extends BridgeSession {
+  bool _limited = false;
+
+  @override
+  bool get active => true;
+
+  @override
+  BridgeState get state => BridgeState.listening;
+
+  @override
+  BridgeSnapshot get snapshot => BridgeSnapshot(
+    state: state,
+    serialOpen: true,
+    clientConnected: false,
+    tcpReceived: 0,
+    serialReceived: 0,
+    serialAccepted: 0,
+    tcpAccepted: 0,
+    errorCode: 0,
+    errorMessage: '',
+    rejectedBusy: 0,
+    rejectedIp: 0,
+    bleAdvertisingLimited: _limited,
+  );
+
+  void setLimited(bool value) {
+    _limited = value;
+    notifyListeners();
+  }
 }
 
 class MemoryBridgeSettingsStore implements BridgeSettingsStore {

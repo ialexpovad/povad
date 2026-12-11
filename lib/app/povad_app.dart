@@ -1230,6 +1230,10 @@ class _PovadAppState extends State<PovadApp> with WidgetsBindingObserver {
           };
     final ended =
         state == BridgeViewState.error || state == BridgeViewState.interrupted;
+    final advertisingLimited =
+        snapshot?.bleAdvertisingLimited == true &&
+        (state == BridgeViewState.listening ||
+            state == BridgeViewState.connected);
     final hint = ended ? troubleHintFor(detail) : null;
     final hintText = troubleHintText(
       hint,
@@ -1247,6 +1251,7 @@ class _PovadAppState extends State<PovadApp> with WidgetsBindingObserver {
     final content = switch (page) {
       0 => OverviewPage(
         notice: _overviewNotice(l),
+        bleAdvertisingLimited: advertisingLimited,
         state: state,
         animateConnection: animateConnection,
         onAction: act,
@@ -1345,6 +1350,7 @@ class _PovadAppState extends State<PovadApp> with WidgetsBindingObserver {
       2 => DetailsPage(
         state: state,
         previewMode: !live,
+        bleAdvertisingLimited: advertisingLimited,
         detail: live ? detail : null,
         hint: live ? hintText : null,
         serialValue: live ? serialDisplay : null,

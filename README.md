@@ -59,8 +59,9 @@ BLE has been tested with serial hardware on macOS and Android. Linux BLE has
 passed a container build and native tests but has no hardware verification.
 Windows BLE builds and passes native tests in CI but has no hardware
 verification. Neither is qualified as live-supported BLE hardware yet.
-On Windows, BLE advertising uses the computer’s Bluetooth name; the app
-cannot set a separate name.
+On Windows, BLE advertising uses the computer’s Bluetooth name. If Povad
+reports limited advertising, scan without a service UUID filter and look for
+that name.
 
 ## Download
 

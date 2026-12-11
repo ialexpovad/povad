@@ -84,6 +84,8 @@ class BridgeSession extends ChangeNotifier {
           previous?.serialOpen != next.serialOpen ||
           previous?.clientConnected != next.clientConnected ||
           previous?.errorCode != next.errorCode ||
+          previous?.errorMessage != next.errorMessage ||
+          previous?.bleAdvertisingLimited != next.bleAdvertisingLimited ||
           previous?.tcpReceived != next.tcpReceived ||
           previous?.bleReceived != next.bleReceived ||
           previous?.serialReceived != next.serialReceived ||

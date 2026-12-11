@@ -52,7 +52,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    expect(nativeAbiVersion(), 3);
+    expect(nativeAbiVersion(), 4);
 
     // A missing USB permission must never create a background service.
     const background = MethodChannel('povad/background');

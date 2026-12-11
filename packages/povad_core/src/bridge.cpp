@@ -110,6 +110,7 @@ void Bridge::finish(uint32_t state, uint32_t error_code, const char* message) {
   status_.state = state;
   status_.serial_open = 0;
   status_.client_connected = 0;
+  status_.ble_advertising_limited = 0;
   status_.error_code = error_code;
   std::snprintf(status_.error_message, sizeof(status_.error_message), "%s", message);
   finished_ = true;
@@ -139,9 +140,16 @@ void Bridge::run(pv_config config) noexcept {
     ByteQueue to_serial(config.queue_limit);
     ByteQueue to_peer(config.queue_limit);
     uint8_t buffer[4096];
+    bool advertising_limited = false;
     while (!stop_) {
       bool progressed = false;
-      const int arrival = use_ble ? ble->accept() : tcp->accept(config.allowed_clients);
+      const auto peer = use_ble ? ble->accept() : BleAcceptResult{tcp->accept(config.allowed_clients)};
+      if (advertising_limited != peer.advertising_limited) {
+        advertising_limited = peer.advertising_limited;
+        std::lock_guard<std::mutex> lock(mutex_);
+        status_.ble_advertising_limited = advertising_limited ? 1u : 0u;
+      }
+      const int arrival = peer.event;
       if (arrival == 1) {
         set_state(PV_STATE_CONNECTED, true, true);
         progressed = true;
