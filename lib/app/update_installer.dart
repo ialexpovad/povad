@@ -513,7 +513,9 @@ try {
   }
   $stage = Join-Path $work 'stage'
   if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-  Expand-Archive -LiteralPath $Archive -DestinationPath $stage -Force
+  # Windows PowerShell supports the two-argument .NET Framework overload.
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($Archive, $stage)
   if (-not (Test-Path -LiteralPath (Join-Path $stage $Executable))) {
     throw "The update has no $Executable"
   }

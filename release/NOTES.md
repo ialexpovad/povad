@@ -1,6 +1,6 @@
-# Povad 0.2.2
+# Povad 0.2.3
 
-Povad 0.2.2 improves Windows Bluetooth LE advertising and diagnostics.
+Povad 0.2.3 improves Windows Bluetooth LE advertising, diagnostics, and updates.
 
 ## Highlights
 
@@ -9,6 +9,8 @@ Povad 0.2.2 improves Windows Bluetooth LE advertising and diagnostics.
   may miss the bridge.
 - Windows BLE startup and advertising failures include the available WinRT
   advertisement status, Bluetooth error, or HRESULT in Diagnostics.
+- The Windows updater extracts release ZIPs using an API supported by Windows
+  PowerShell.
 
 ## BLE compatibility
 
