@@ -21,7 +21,9 @@ jobs:
           flutter-version: 3.47.1
           cache: true
       - run: flutter pub get
-      - run: flutter build windows --release --build-number 13
+      - run: dart test test/povad_core_test.dart
+        working-directory: packages/povad_core
+      - run: flutter build windows --release --build-number 14
       - name: Package Windows x64 QA bundle
         shell: pwsh
         run: |
@@ -32,7 +34,7 @@ jobs:
             }
           }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          $name = 'Povad-v0.2.3-windows-x64-ble-startup-qa.zip'
+          $name = 'Povad-v0.2.3+14-windows-x64-ble-startup-qa.zip'
           Compress-Archive -Path "$bundle/*" -DestinationPath "dist/$name"
           $hash = (Get-FileHash -Algorithm SHA256 "dist/$name").Hash.ToLowerInvariant()
           "$hash  $name" | Set-Content -Encoding ascii dist/SHA256SUMS.txt

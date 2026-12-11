@@ -8,6 +8,10 @@
 // data that scanners use to filter by the service UUID.
 #include "transport_ble_windows.hpp"
 
+#if defined(_MSC_VER) && !defined(_CPPUNWIND)
+#error The Windows native asset requires C++ exception unwinding (/EHsc).
+#endif
+
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Storage.Streams.h>
@@ -232,14 +236,20 @@ struct BleServer::Impl {
   }
 
   bool stop() {
+    bool advertising_aborted;
     {
       std::lock_guard<std::mutex> lock(mutex);
       shutting_down = true;
+      advertising_aborted = advertising.status == WinrtAdvertisementStatus::Aborted;
     }
     try {
       if (provider != nullptr) {
-        const WinrtAdvertising current{provider.AdvertisementStatus(), std::nullopt};
-        if (current.active()) provider.StopAdvertising();
+        if (!advertising_aborted) {
+          trace.record("Checking GATT advertising before cleanup");
+          const WinrtAdvertising current{provider.AdvertisementStatus(), std::nullopt};
+          if (current.active()) provider.StopAdvertising();
+        }
+        trace.record("Revoking GATT event handlers");
         if (write_handler_registered) {
           write_characteristic.WriteRequested(write_token);
           write_handler_registered = false;
@@ -252,8 +262,14 @@ struct BleServer::Impl {
           provider.AdvertisementStatusChanged(advertising_token);
           advertising_handler_registered = false;
         }
+        trace.record("Releasing GATT objects");
       }
+    } catch (const winrt::hresult_error& error) {
+      const auto message = hresult_diagnostic("Windows BLE cleanup could not be confirmed", error);
+      trace.record(message.c_str());
+      return false;
     } catch (...) {
+      trace.record("Windows BLE cleanup could not be confirmed");
       return false;
     }
     std::lock_guard<std::mutex> lock(mutex);
@@ -282,7 +298,7 @@ struct BleServer::Impl {
 BleServer::BleServer() : impl_(new Impl) {}
 BleServer::~BleServer() { close(); }
 
-void BleServer::listen(const pv_config& config) {
+BleStartResult BleServer::listen(const pv_config& config) {
   auto& s = *impl_;
   s.trace.record("Serial port opened; starting Windows BLE");
   if (!close()) throw TransportError(PV_NATIVE_FAILURE, "Previous BLE shutdown is uncertain");
@@ -385,14 +401,16 @@ void BleServer::listen(const pv_config& config) {
     s.advertising_changed.wait_for(lock, std::chrono::seconds(5), [&s] {
       return !s.fault.empty() || s.advertising.active();
     });
-    if (!s.fault.empty()) throw TransportError(PV_NATIVE_FAILURE, s.fault.c_str());
-    if (!s.advertising.active()) {
-      const auto message = s.advertising.diagnostic(s.advertising.failed() ?
-          "BLE advertising failed to start" : "BLE advertising startup timed out");
-      throw TransportError(PV_NATIVE_FAILURE, message.c_str());
+    if (!s.fault.empty() || !s.advertising.active()) {
+      auto message = s.fault.empty() ?
+          s.advertising.diagnostic(s.advertising.failed() ?
+              "BLE advertising failed to start" : "BLE advertising startup timed out") : s.fault;
+      s.trace.record(message.c_str());
+      return {PV_NATIVE_FAILURE, std::move(message)};
     }
     s.advertising_started = true;
     s.trace.advertising_ready(s.advertising);
+    return {};
   } catch (const TransportError& error) {
     s.trace.record(error.what());
     throw;
@@ -490,10 +508,12 @@ bool BleServer::close() {
   auto& s = *impl_;
   if (!s.stop()) return false;
   if (s.apartment_initialized) {
+    s.trace.record("Uninitializing WinRT");
     winrt::uninit_apartment();
     s.apartment_initialized = false;
   }
   if (s.reserved) {
+    s.trace.record("Windows BLE cleanup finished");
     s.reserved = false;
     adapter_reserved = false;
   }

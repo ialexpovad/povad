@@ -51,7 +51,7 @@ void main(List<String> args) async {
           : const [],
       flags: switch (target) {
         OS.macOS => ['-fobjc-arc'],
-        OS.windows => ['/bigobj', '/permissive-'],
+        OS.windows => ['/bigobj', '/permissive-', '/EHsc'],
         OS.linux => gio!.cflags,
         _ => const [],
       },

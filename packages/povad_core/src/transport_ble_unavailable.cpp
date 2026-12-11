@@ -4,7 +4,7 @@ namespace povad {
 struct BleServer::Impl {};
 BleServer::BleServer() : impl_(new Impl) {}
 BleServer::~BleServer() = default;
-void BleServer::listen(const pv_config&) {
+BleStartResult BleServer::listen(const pv_config&) {
   throw TransportError(PV_UNSUPPORTED_PLATFORM, "BLE GATT peripheral is unavailable on this platform");
 }
 BleAcceptResult BleServer::accept() { return {0}; }

@@ -54,7 +54,7 @@ struct BleServer::Impl {
 BleServer::BleServer() : impl_(new Impl) {}
 BleServer::~BleServer() { close(); }
 
-void BleServer::listen(const pv_config& config) {
+BleStartResult BleServer::listen(const pv_config& config) {
   if (!close()) throw TransportError(PV_NATIVE_FAILURE, "Previous BLE shutdown is uncertain");
   if (!host || !open_method) throw TransportError(PV_UNSUPPORTED_PLATFORM, "Android BLE is unavailable");
   Env worker;
@@ -93,6 +93,7 @@ void BleServer::listen(const pv_config& config) {
   env->DeleteLocalRef(session);
   if (!impl_->session || failed(env))
     throw TransportError(PV_NATIVE_FAILURE, "Cannot retain Android BLE session");
+  return {};
 }
 
 BleAcceptResult BleServer::accept() {

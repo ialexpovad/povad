@@ -455,7 +455,7 @@ struct BleServer::Impl {
 BleServer::BleServer() : impl_(new Impl) {}
 BleServer::~BleServer() { close(); }
 
-void BleServer::listen(const pv_config& config) {
+BleStartResult BleServer::listen(const pv_config& config) {
   if (!close()) throw TransportError(PV_NATIVE_FAILURE, "Previous BLE shutdown is uncertain");
   bool available = false;
   if (!adapter_reserved.compare_exchange_strong(available, true))
@@ -489,6 +489,7 @@ void BleServer::listen(const pv_config& config) {
     close();
     throw TransportError(PV_UNSUPPORTED_PLATFORM, message.c_str());
   }
+  return {};
 }
 
 BleAcceptResult BleServer::accept() {

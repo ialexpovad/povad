@@ -72,6 +72,22 @@ void test_shutdown(bool serial_failure, bool tcp_failure) {
   require(tcp_close_attempts >= (tcp_failure ? 2u : 1u), "TCP close attempted");
 }
 
+void test_ble_advertising_failure() {
+  povad::Bridge bridge;
+  pv_config config{};
+  config.peer_kind = PV_PEER_BLE;
+  config.queue_limit = 4096;
+  config.queue_age_ms = 1000;
+  serial_close_attempts = 0;
+  require(bridge.start(config) == PV_OK, "Launch the BLE worker");
+  const auto status = wait_for(bridge, PV_STATE_FAULT);
+  require(bridge.finished() && status.serial_open == 0 && serial_close_attempts > 0,
+      "A BLE startup failure closes the serial port before publishing the fault");
+  require(status.error_code == PV_NATIVE_FAILURE &&
+      std::strstr(status.error_message, "AdvertisementStatus=3, BluetoothError=0"),
+      "The snapshot preserves the BLE startup error and WinRT codes");
+}
+
 } // namespace
 
 namespace povad {
@@ -108,6 +124,7 @@ int main() {
   test_shutdown(false, false);
   test_shutdown(true, false);
   test_shutdown(false, true);
+  test_ble_advertising_failure();
   test_shutdown(true, true);
   return 0;
 }

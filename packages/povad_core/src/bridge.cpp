@@ -133,15 +133,23 @@ void Bridge::run(pv_config config) noexcept {
       set_state(PV_STATE_STARTING, true, false);
     }
     if (!stop_) {
-      if (use_ble) ble->listen(config);
-      else tcp->listen(config.bind_address, static_cast<uint16_t>(config.tcp_port));
-      set_state(PV_STATE_LISTENING, true, false);
+      if (use_ble) {
+        auto started = ble->listen(config);
+        if (started.error_code != PV_OK) {
+          final_state = PV_STATE_FAULT;
+          error_code = started.error_code;
+          message = std::move(started.message);
+        }
+      } else {
+        tcp->listen(config.bind_address, static_cast<uint16_t>(config.tcp_port));
+      }
+      if (error_code == PV_OK) set_state(PV_STATE_LISTENING, true, false);
     }
     ByteQueue to_serial(config.queue_limit);
     ByteQueue to_peer(config.queue_limit);
     uint8_t buffer[4096];
     bool advertising_limited = false;
-    while (!stop_) {
+    while (!stop_ && error_code == PV_OK) {
       bool progressed = false;
       const auto peer = use_ble ? ble->accept() : BleAcceptResult{tcp->accept(config.allowed_clients)};
       if (advertising_limited != peer.advertising_limited) {
@@ -235,7 +243,8 @@ void Bridge::run(pv_config config) noexcept {
       }
       if (!progressed) std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
-    if (stop_ && (!to_serial.empty() || !to_peer.empty() || serial->write_pending() ||
+    if (stop_ && error_code == PV_OK &&
+        (!to_serial.empty() || !to_peer.empty() || serial->write_pending() ||
         (use_ble && ble->write_pending()))) {
       final_state = PV_STATE_INTERRUPTED;
       error_code = PV_DELIVERY_UNCERTAIN;

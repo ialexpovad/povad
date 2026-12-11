@@ -4,10 +4,12 @@ namespace povad {
 struct BleServer::Impl {};
 BleServer::BleServer() : impl_(new Impl) {}
 BleServer::~BleServer() = default;
-void BleServer::listen(const pv_config&) {
-  throw TransportError(PV_UNSUPPORTED_PLATFORM, "BLE test peer unavailable");
+BleStartResult BleServer::listen(const pv_config&) {
+  return {PV_NATIVE_FAILURE, "BLE advertising failed to start (AdvertisementStatus=3, BluetoothError=0)"};
 }
-BleAcceptResult BleServer::accept() { return {0}; }
+BleAcceptResult BleServer::accept() {
+  throw TransportError(PV_NATIVE_FAILURE, "BLE relay ran after startup failed");
+}
 bool BleServer::connected() const { return false; }
 bool BleServer::write_pending() const { return false; }
 bool BleServer::close_client() { return true; }

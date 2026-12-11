@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 
 namespace povad {
@@ -73,6 +74,11 @@ class TcpServer final {
   std::unique_ptr<Impl> impl_;
 };
 
+struct BleStartResult {
+  uint32_t error_code = PV_OK;
+  std::string message;
+};
+
 struct BleAcceptResult {
   // 0: no event, 1: client admitted, 2: busy rejection, 3: unpaired rejection.
   int event;
@@ -87,7 +93,8 @@ class BleServer final {
   ~BleServer();
   BleServer(const BleServer&) = delete;
   BleServer& operator=(const BleServer&) = delete;
-  void listen(const pv_config& config);
+  // The worker still owns cleanup after a failed startup.
+  BleStartResult listen(const pv_config& config);
   BleAcceptResult accept();
   bool connected() const;
   bool write_pending() const;
