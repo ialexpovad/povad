@@ -6,8 +6,7 @@
 // Windows advertises a GATT service under the computer's own Bluetooth name:
 // the configured name cannot be set here, and limited advertising may omit
 // data that scanners use to filter by the service UUID.
-#include "transport.hpp"
-#include "transport_ble_windows_advertising.hpp"
+#include "transport_ble_windows.hpp"
 
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
@@ -18,6 +17,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <mutex>
@@ -30,6 +30,36 @@ namespace streams = winrt::Windows::Storage::Streams;
 namespace {
 
 std::atomic<bool> adapter_reserved{false};
+
+class BleStartupTrace {
+ public:
+  BleStartupTrace() {
+    wchar_t* path = nullptr;
+    if (_wdupenv_s(&path, nullptr, L"POVAD_BLE_STARTUP_TRACE") == 0 &&
+        path != nullptr && *path != L'\0') {
+      std::FILE* file = nullptr;
+      if (_wfopen_s(&file, path, L"wb") == 0) file_.reset(file);
+    }
+    std::free(path);
+    record("BLE bridge worker created");
+  }
+
+  void record(const char* message) const {
+    if (!file_) return;
+    std::fputs(message, file_.get());
+    std::fputc('\n', file_.get());
+    std::fflush(file_.get());
+  }
+
+  void advertising_ready(const povad::WinrtAdvertising& advertising) const {
+    if (!file_) return;
+    const auto message = advertising.diagnostic("BLE advertising confirmed");
+    record(message.c_str());
+  }
+
+ private:
+  std::unique_ptr<std::FILE, decltype(&std::fclose)> file_{nullptr, &std::fclose};
+};
 
 uint64_t now_ms() {
   return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -63,6 +93,7 @@ void check_bluetooth_result(const char* operation, povad::WinrtBluetoothError er
 namespace povad {
 
 struct BleServer::Impl {
+  BleStartupTrace trace;
   gatt::GattServiceProvider provider{nullptr};
   gatt::GattLocalCharacteristic write_characteristic{nullptr};
   gatt::GattLocalCharacteristic notify_characteristic{nullptr};
@@ -73,6 +104,7 @@ struct BleServer::Impl {
   bool subscribers_handler_registered = false;
   bool advertising_handler_registered = false;
   bool reserved = false;
+  bool apartment_initialized = false;
 
   std::mutex mutex;
   std::condition_variable advertising_changed;
@@ -93,15 +125,18 @@ struct BleServer::Impl {
   void on_advertisement(gatt::GattServiceProvider const& sender,
       gatt::GattServiceProviderAdvertisementStatusChangedEventArgs const& args) {
     std::lock_guard<std::mutex> lock(mutex);
-    if (shutting_down || sender != provider) return;
+    if (shutting_down || provider == nullptr || sender != provider) return;
     try {
-      advertising = {args.Status(), args.Error()};
+      const auto update = require_ble_object(args, "advertising event arguments");
+      advertising = {update.Status(), update.Error()};
       if (fault.empty() && advertising.failed(advertising_started)) {
         fault = advertising.diagnostic(
             advertising_started ? "BLE advertising stopped" : "BLE advertising failed to start");
       }
     } catch (const winrt::hresult_error& error) {
       if (fault.empty()) fault = hresult_diagnostic("Cannot read BLE advertising status", error);
+    } catch (const TransportError& error) {
+      if (fault.empty()) fault = error.what();
     } catch (...) {
       if (fault.empty()) fault = "Cannot read BLE advertising status";
     }
@@ -248,59 +283,74 @@ BleServer::BleServer() : impl_(new Impl) {}
 BleServer::~BleServer() { close(); }
 
 void BleServer::listen(const pv_config& config) {
+  auto& s = *impl_;
+  s.trace.record("Serial port opened; starting Windows BLE");
   if (!close()) throw TransportError(PV_NATIVE_FAILURE, "Previous BLE shutdown is uncertain");
   bool available = false;
   if (!adapter_reserved.compare_exchange_strong(available, true))
     throw TransportError(PV_BUSY, "Bluetooth adapter already has a Povad BLE bridge");
-  auto& s = *impl_;
   s.reserved = true;
   s.limit = config.queue_limit;
   s.max_age_ms = config.queue_age_ms;
   const bool paired = config.ble_require_pairing != 0;
+  const char* operation = "Cannot initialize WinRT for BLE";
   try {
+    s.trace.record("Initializing WinRT");
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
-  } catch (...) {
-    // The worker thread may already be in the multithreaded apartment.
-  }
-  const char* operation = "Cannot query Windows Bluetooth adapter";
-  try {
-    const auto adapter = winrt::Windows::Devices::Bluetooth::BluetoothAdapter::GetDefaultAsync().get();
+    s.apartment_initialized = true;
+    operation = "Cannot query Windows Bluetooth adapter";
+    s.trace.record("Querying default Bluetooth adapter");
+    const auto adapter = require_ble_object(
+        winrt::Windows::Devices::Bluetooth::BluetoothAdapter::GetDefaultAsync(),
+        "adapter query operation").get();
     if (adapter == nullptr || !adapter.IsPeripheralRoleSupported()) {
       throw TransportError(PV_UNSUPPORTED_PLATFORM,
           "This Bluetooth adapter does not support the BLE peripheral role");
     }
     operation = "Cannot publish BLE GATT service";
-    const auto created = gatt::GattServiceProvider::CreateAsync(parse_uuid(config.ble_service_uuid)).get();
+    s.trace.record("Creating GATT service");
+    const auto create = require_ble_object(
+        gatt::GattServiceProvider::CreateAsync(parse_uuid(config.ble_service_uuid)),
+        "GATT service creation operation");
+    const auto created = require_ble_object(create.get(), "GATT service creation result");
     check_bluetooth_result(operation, created.Error());
     {
       std::lock_guard<std::mutex> lock(s.mutex);
-      s.provider = created.ServiceProvider();
+      s.provider = require_ble_object(created.ServiceProvider(), "GATT service provider");
     }
+    const auto service = require_ble_object(s.provider.Service(), "local GATT service");
 
     operation = "Cannot publish BLE write characteristic";
+    s.trace.record("Creating GATT write characteristic");
     gatt::GattLocalCharacteristicParameters write;
     write.CharacteristicProperties(paired ? gatt::GattCharacteristicProperties::Write :
         gatt::GattCharacteristicProperties::Write |
         gatt::GattCharacteristicProperties::WriteWithoutResponse);
     write.WriteProtectionLevel(paired ? gatt::GattProtectionLevel::EncryptionRequired :
         gatt::GattProtectionLevel::Plain);
-    const auto write_result = s.provider.Service().CreateCharacteristicAsync(
-        parse_uuid(config.ble_write_uuid), write).get();
+    const auto create_write = require_ble_object(
+        service.CreateCharacteristicAsync(parse_uuid(config.ble_write_uuid), write),
+        "write characteristic creation operation");
+    const auto write_result = require_ble_object(create_write.get(), "write characteristic creation result");
     check_bluetooth_result(operation, write_result.Error());
     operation = "Cannot publish BLE notify characteristic";
+    s.trace.record("Creating GATT notify characteristic");
     gatt::GattLocalCharacteristicParameters notify;
     notify.CharacteristicProperties(gatt::GattCharacteristicProperties::Notify);
     notify.ReadProtectionLevel(paired ? gatt::GattProtectionLevel::EncryptionRequired :
         gatt::GattProtectionLevel::Plain);
-    const auto notify_result = s.provider.Service().CreateCharacteristicAsync(
-        parse_uuid(config.ble_notify_uuid), notify).get();
+    const auto create_notify = require_ble_object(
+        service.CreateCharacteristicAsync(parse_uuid(config.ble_notify_uuid), notify),
+        "notify characteristic creation operation");
+    const auto notify_result = require_ble_object(create_notify.get(), "notify characteristic creation result");
     check_bluetooth_result(operation, notify_result.Error());
     {
       std::lock_guard<std::mutex> lock(s.mutex);
-      s.write_characteristic = write_result.Characteristic();
-      s.notify_characteristic = notify_result.Characteristic();
+      s.write_characteristic = require_ble_object(write_result.Characteristic(), "write characteristic");
+      s.notify_characteristic = require_ble_object(notify_result.Characteristic(), "notify characteristic");
     }
     operation = "Cannot register BLE event handlers";
+    s.trace.record("Registering GATT event handlers");
     // A delegate that WinRT has already dispatched may outlive revocation.
     const std::weak_ptr<Impl> weak = impl_;
     s.write_token = s.write_characteristic.WriteRequested(
@@ -320,10 +370,13 @@ void BleServer::listen(const pv_config& config) {
     s.advertising_handler_registered = true;
 
     operation = "Cannot start BLE advertising";
+    s.trace.record("Starting GATT advertising");
     gatt::GattServiceProviderAdvertisingParameters advertising;
     advertising.IsConnectable(true);
     advertising.IsDiscoverable(true);
     s.provider.StartAdvertising(advertising);
+    operation = "Cannot read BLE advertising status";
+    s.trace.record("Reading GATT advertising status");
     const auto status = s.provider.AdvertisementStatus();
     std::unique_lock<std::mutex> lock(s.mutex);
     // Prefer a delivered event to the property read, which has no error code.
@@ -339,12 +392,16 @@ void BleServer::listen(const pv_config& config) {
       throw TransportError(PV_NATIVE_FAILURE, message.c_str());
     }
     s.advertising_started = true;
-  } catch (const TransportError&) {
+    s.trace.advertising_ready(s.advertising);
+  } catch (const TransportError& error) {
+    s.trace.record(error.what());
     throw;
   } catch (const winrt::hresult_error& error) {
     const auto message = hresult_diagnostic(operation, error);
+    s.trace.record(message.c_str());
     throw TransportError(PV_NATIVE_FAILURE, message.c_str());
   } catch (...) {
+    s.trace.record(operation);
     throw TransportError(PV_NATIVE_FAILURE, operation);
   }
 }
@@ -432,6 +489,10 @@ size_t BleServer::send(const uint8_t* data, size_t length) {
 bool BleServer::close() {
   auto& s = *impl_;
   if (!s.stop()) return false;
+  if (s.apartment_initialized) {
+    winrt::uninit_apartment();
+    s.apartment_initialized = false;
+  }
   if (s.reserved) {
     s.reserved = false;
     adapter_reserved = false;

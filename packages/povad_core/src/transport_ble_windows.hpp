@@ -1,5 +1,7 @@
 #pragma once
 
+#include "transport.hpp"
+
 #include <winrt/Windows.Devices.Bluetooth.GenericAttributeProfile.h>
 #include <winrt/Windows.Devices.Bluetooth.h>
 
@@ -7,6 +9,17 @@
 #include <string>
 
 namespace povad {
+
+// Calling a projected method on a null WinRT object can dereference its ABI
+// pointer before C++/WinRT can translate a failed HRESULT.
+template <typename T>
+T require_ble_object(T object, const char* name) {
+  if (object == nullptr) {
+    const auto message = std::string("Windows returned no BLE ") + name;
+    throw TransportError(PV_NATIVE_FAILURE, message.c_str());
+  }
+  return object;
+}
 
 using WinrtAdvertisementStatus =
     winrt::Windows::Devices::Bluetooth::GenericAttributeProfile::GattServiceProviderAdvertisementStatus;

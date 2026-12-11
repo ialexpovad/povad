@@ -11,7 +11,7 @@
 #include <thread>
 
 #ifdef _WIN32
-#include "transport_ble_windows_advertising.hpp"
+#include "transport_ble_windows.hpp"
 #else
 #include <cerrno>
 #include <fcntl.h>
@@ -131,6 +131,19 @@ void test_abi_and_validation() {
 }
 
 #ifdef _WIN32
+void test_missing_windows_ble_provider() {
+  using Provider = winrt::Windows::Devices::Bluetooth::GenericAttributeProfile::GattServiceProvider;
+  try {
+    povad::require_ble_object(Provider{nullptr}, "GATT service provider");
+  } catch (const povad::TransportError& error) {
+    require(error.code == PV_NATIVE_FAILURE, "A missing provider is a transport fault");
+    require(std::strcmp(error.what(), "Windows returned no BLE GATT service provider") == 0,
+        "The diagnostic identifies the missing WinRT object");
+    return;
+  }
+  throw std::runtime_error("A missing provider must be rejected before calling WinRT");
+}
+
 void test_windows_ble_advertising() {
   using povad::WinrtAdvertising;
   using Status = povad::WinrtAdvertisementStatus;
@@ -589,6 +602,7 @@ int main() {
     test_abi_and_validation();
     test_byte_queue();
 #ifdef _WIN32
+    test_missing_windows_ble_provider();
     test_windows_ble_advertising();
 #else
     test_transparent_bridge();
