@@ -1,9 +1,14 @@
-# Povad 0.2.3
+# Povad 0.2.4
 
-Povad 0.2.3 improves Windows Bluetooth LE advertising, diagnostics, and updates.
+Povad 0.2.4 makes the Windows bridge stop reliably after a fault, and
+includes the Windows Bluetooth LE advertising, diagnostics, and update fixes
+from 0.2.3.
 
 ## Highlights
 
+- The Windows native core is built with C++ exception unwinding. Earlier
+  Windows builds could leave a lock held after a BLE fault, so the bridge
+  stayed in Stopping and could not be restarted until Povad was closed.
 - The Windows BLE bridge starts and stays active when Windows advertises with
   limited data. Overview and Diagnostics warn when scanning by service UUID
   may miss the bridge.

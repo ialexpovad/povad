@@ -8,6 +8,13 @@
 #include <stdexcept>
 #include <string_view>
 
+// Transports throw while holding locks and WinRT references. Without unwind
+// semantics MSVC skips those destructors, so a fault leaves a mutex locked and
+// the worker's shutdown deadlocks.
+#if defined(_MSC_VER) && !defined(_CPPUNWIND)
+#error The native core requires C++ exception unwinding (/EHsc).
+#endif
+
 namespace povad {
 
 #if defined(__ANDROID__)

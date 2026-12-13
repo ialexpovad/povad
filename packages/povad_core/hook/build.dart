@@ -51,7 +51,8 @@ void main(List<String> args) async {
           : const [],
       flags: switch (target) {
         OS.macOS => ['-fobjc-arc'],
-        OS.windows => ['/bigobj', '/permissive-'],
+        // native_toolchain_c does not enable C++ exception unwinding on MSVC.
+        OS.windows => ['/bigobj', '/permissive-', '/EHsc'],
         OS.linux => gio!.cflags,
         _ => const [],
       },
